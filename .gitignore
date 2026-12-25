@@ -1,0 +1,15 @@
+.env
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+data/
+.streamlit/secrets.toml
+coverage.xml
+.coverage
+.env
+.venv/
+*.db
+*.sqlite3
+clean_codebase.txt
