@@ -57,7 +57,7 @@ if st.query_params.get("error"):
     else:
         st.info(
             "Check that the Authorized redirect URI in Google Cloud exactly matches "
-            "GOOGLE_REDIRECT_URI in .env, then retry."
+            "GOOGLE_REDIRECT_URI in the deployment environment, then retry."
         )
     st.query_params.clear()
 elif st.query_params.get("code"):

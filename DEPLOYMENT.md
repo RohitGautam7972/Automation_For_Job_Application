@@ -58,7 +58,8 @@ resume files, and encryption key unchanged until you verify the deployed app.
      `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
      Keep the same key for the lifetime of this database.
    - `GOOGLE_REDIRECT_URI`: set this after Render assigns the service URL; it
-     must be the exact HTTPS URL, such as `https://<your-service>.onrender.com`.
+     must be the exact HTTPS root URL, such as
+     `https://<your-service>.onrender.com` (no `/callback` path or trailing slash).
 4. Wait for the first deployment, copy the public HTTPS service URL, and set
    `GOOGLE_REDIRECT_URI` to that URL in Render's environment settings. Trigger
    a redeploy if Render does not restart the service after saving the value.
@@ -71,7 +72,9 @@ one-time provisioning or migration step.
 
 In Google Cloud Console, open the OAuth 2.0 web client used above:
 
-1. Add the deployed HTTPS URL as an **Authorized redirect URI**. It must match
+1. Add the deployed HTTPS root URL as an **Authorized redirect URI**. MailPilot
+   uses Streamlit's query parameters at the app root for the OAuth callback; it
+   does not use a separate `/callback` route. The URI must match
    `GOOGLE_REDIRECT_URI` exactly.
 2. Keep the Gmail API enabled and configure the OAuth consent screen.
 3. If the consent screen is in Testing mode, add the Google account(s) that
