@@ -1,184 +1,287 @@
-# MailPilot
+# Automation For Job Application
 
-MailPilot is a Streamlit app for managing contacts, sending individually addressed Gmail campaign messages, tracking job applications, and keeping a private professional profile. Gmail access uses Google OAuth; the app never asks for Gmail passwords and never uses CC/BCC for campaigns.
+A private, account-based job application and Gmail campaign workspace built with **Streamlit**, **SQLite/PostgreSQL**, and the **Gmail API**.
 
-## What you need
+This project helps users manage professional profiles, resumes, recruiter contacts, email campaigns, job applications, follow-ups, and campaign reports. Gmail access uses Google OAuth; the application never asks for a Gmail password.
 
-- Python 3.12 recommended (Python 3.11+ is expected to work)
-- Git, if cloning the source repository
-- A Google account and a Google Cloud project with the Gmail API enabled
-- A Google OAuth 2.0 client configured as a Web application
+## Features
 
-To deploy the app for access over the internet, also use an approved hosting provider and managed PostgreSQL database. See [DEPLOYMENT.md](./DEPLOYMENT.md). Do not upload company-owned code or data to an unapproved service.
+- Google OAuth Gmail connection
+- Private workspace scoped to the signed-in Google account
+- Resume upload and PDF, DOCX, or TXT text extraction
+- Professional profile, education, experience, skills, projects, certifications, and preferences
+- CSV/XLSX contact imports with validation and duplicate detection
+- Application draft and cover-letter preparation
+- Campaign templates with resume and delay settings
+- Individual Gmail messages with no CC or BCC
+- Explicit campaign approval before sending
+- Pause, stop, retry, reconciliation, and recipient-level status tracking
+- CSV campaign and duplicate reports
+- SQLite for local use and PostgreSQL for shared/online deployment
+- Fernet encryption for saved OAuth credentials
 
-## Use a private GitLab project on another computer
+## Technology
 
-1. In GitLab, create a **private** blank project (for example, `mailpilot`). Do
-   not initialize it with a README, license, or `.gitignore`.
-2. On this computer, add the GitLab project as a remote and push the current
-   `main` branch. Replace the URL with the SSH or HTTPS clone URL shown by
-   GitLab:
+- Python 3.12 or 3.11+
+- Streamlit 1.40
+- SQLite or PostgreSQL
+- Gmail REST API
+- Google OAuth 2.0
+- Pandas/OpenPyXL
+- Cryptography/Fernet
+- PyPDF and python-docx
+- pytest
 
-   ```shell
-   git remote add gitlab <your-gitlab-clone-url>
-   git push -u gitlab main
-   ```
+## Repository layout
 
-   This repository already has an `origin` remote; adding `gitlab` keeps it
-   unchanged. Authenticate through your GitLab SSH key or Git Credential
-   Manager. Never put a password or access token in the remote URL.
-3. On the other computer, install Git and Python 3.12, then clone the GitLab
-   project and follow the setup steps below:
-
-   ```shell
-   git clone <your-gitlab-clone-url>
-   cd <your-project-folder>
-   ```
-
-GitLab runs the test suite on each push using `.gitlab-ci.yml`. The pipeline
-does not need Gmail credentials and uses mocked email sending in tests.
-
-Each computer is a separate local installation: your `.env`, SQLite database,
-saved Gmail connection, and uploaded resume files are not included in Git and
-will not automatically sync. Configure OAuth and a Fernet key separately on
-each computer. If you need the same records from multiple computers, use a
-hosted deployment with a shared PostgreSQL database instead; see
-[DEPLOYMENT.md](./DEPLOYMENT.md). Do not copy secrets or private data into the
-GitLab project.
-
-## Get the source
-
-Clone the repository from its approved location, or extract an approved source archive. For Git:
-
-```shell
-git clone <repository-url>
-cd Switch
+```text
+app.py                  Streamlit entry point
+components/             UI pages and shared rendering
+config/                 Environment configuration
+database/               Database models and migration utilities
+modules/                Gmail, campaign, profile, security, and parsing logic
+services/               Application service layer
+tests/                  Unit and Streamlit tests
+render.yaml             Render deployment configuration
+DEPLOYMENT.md           Detailed deployment and migration guide
 ```
 
-Replace `<repository-url>` with the URL provided by the repository owner. Do not copy `.env`, database files, or credentials from another person's machine.
+## Local setup on Windows
 
-## Install and configure
+### 1. Enter the project
 
-### Windows PowerShell
+```powershell
+cd c:\Users\hp\Downloads\SwitchG_7\SwitchG
+```
 
-From the project directory:
+### 2. Create and activate a virtual environment
+
+Python 3.12 is recommended:
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+If activation is blocked by PowerShell policy, run:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+```
+
+Alternatively, use the virtual environment executable directly:
+
+```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+### 3. Create the environment file
+
+```powershell
 Copy-Item .env.example .env
 ```
 
-Generate a Fernet encryption key:
+Generate a Fernet key:
 
 ```powershell
 .\.venv\Scripts\python.exe -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-### macOS or Linux
-
-From the project directory:
-
-```shell
-python3.12 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-cp .env.example .env
-```
-
-Generate a Fernet encryption key:
-
-```shell
-python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
-```
-
-### Configure `.env`
-
-Open the newly created `.env` file and set:
+Add values to `.env`:
 
 ```dotenv
-GOOGLE_CLIENT_ID=your-oauth-client-id
-GOOGLE_CLIENT_SECRET=your-oauth-client-secret
+GOOGLE_CLIENT_ID=your-google-oob-or-web-client-id
+GOOGLE_CLIENT_SECRET=your-google-client-secret
 GOOGLE_REDIRECT_URI=http://localhost:8501
 CREDENTIAL_ENCRYPTION_KEY=your-generated-fernet-key
+MAILPILOT_DATABASE_PATH=data/mailpilot.sqlite3
+MAILPILOT_DATABASE_URL=
+MAILPILOT_MAX_UPLOAD_MB=5
+MAILPILOT_DEFAULT_DELAY_SECONDS=2
+MAILPILOT_MAX_RECIPIENTS=500
 ```
 
-For local use, leave `MAILPILOT_DATABASE_URL` empty to use SQLite at `data/mailpilot.sqlite3`. Keep `.env`, database files, and backups private. Never commit them to Git.
+For local use, leave `MAILPILOT_DATABASE_URL` empty. The app will use SQLite at `data/mailpilot.sqlite3`.
 
-## Configure Google OAuth
+### 4. Configure Google OAuth
 
-1. In Google Cloud Console, select or create a project and enable the Gmail API.
-2. Configure the OAuth consent screen. While the app is in Testing mode, add each Google account that will use it as a test user.
-3. Create an OAuth client ID with application type **Web application**.
-4. Add `http://localhost:8501` as an authorized redirect URI. It must match `GOOGLE_REDIRECT_URI` exactly.
-5. Put the client ID and secret in `.env`.
+1. Open Google Cloud Console.
+2. Create or select a Google Cloud project.
+3. Enable the Gmail API.
+4. Configure the OAuth consent screen.
+5. Add test users while the app is in Testing mode.
+6. Create an OAuth **Web application** client.
+7. Add this authorized redirect URI:
 
-MailPilot requests the `gmail.send`, `gmail.metadata`, and `userinfo.email` scopes. Gmail metadata is used only to reconcile the unique Message-ID of an uncertain send against the Sent folder; message bodies are not fetched. Google may require app verification before unrestricted public use.
+```text
+http://localhost:8501
+```
 
-## Run the app
+The redirect URI must exactly match `GOOGLE_REDIRECT_URI`.
 
-Windows:
+### 5. Run the app
 
 ```powershell
 .\.venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-macOS or Linux (with the virtual environment activated):
+Open:
 
-```shell
-python -m streamlit run app.py
+```text
+http://localhost:8501
 ```
 
-Open the local URL printed by Streamlit, normally `http://localhost:8501`, then connect the Google account you configured as an OAuth test user.
+## Basic workflow
 
-## Use MailPilot
+1. Open **Gmail account** and connect with Google.
+2. Upload or paste contacts under **Contacts**.
+3. Create a profile and upload resumes under **My Profile**.
+4. Create application preparation drafts under **My Applications**.
+5. Compose and review a campaign.
+6. Send a test email if desired.
+7. Create a campaign draft and approve it in **Sending center**.
+8. Review sent, failed, uncertain, skipped, and pending recipients.
+9. Export reports from **Campaign history**.
 
-1. Connect Gmail using **Gmail account**.
-2. Import a `.csv` or `.xlsx` contact list, or paste addresses; review validation and duplicate results.
-3. Compose and review a campaign. MailPilot sends each recipient a separate message using the same subject and body. Optionally select a saved resume to attach it to every campaign email and the test email; upload resumes under **My Profile**. Newly saved templates retain the campaign name, subject, body, selected resume, and message delay.
-4. Optionally send a test message to your connected account.
-5. Create a draft and explicitly approve it in **Sending center** before sending.
-6. Monitor campaign progress and export reports from **Campaign history**.
-
-Campaign sending uses the connected Gmail account and is subject to Google's limits. A network interruption can leave a send uncertain; these messages are not retried automatically. Reconcile uncertain sends against Gmail before deciding what to do. Only contact recipients you are authorized to email.
-
-The **My Profile** page can extract details from PDF, DOCX, and TXT resumes for review. **My Applications** creates editable drafts and stores application details; it does not submit applications or send email.
-
-## Data, database, and migration
-
-- By default, data is stored in the local SQLite database `data/mailpilot.sqlite3`. This is suitable for local, single-host use only. Keep the database on private, encrypted storage and back it up securely.
-- Resume file contents are stored locally under `data/resumes`. They are not served through public URLs. A host with temporary storage can lose these files after a restart or redeploy.
-- For a shared deployment, use managed PostgreSQL and set `MAILPILOT_DATABASE_URL`. The app requires SSL for non-local PostgreSQL connections and does not create PostgreSQL schema during normal startup.
-- To initialize a new, empty PostgreSQL database or provision missing schema objects, run `python -m database.migrate --provision` using a schema-owner URL. For an existing PostgreSQL database that needs the profile/application tables, set `MAILPILOT_SCHEMA_DATABASE_URL` to that owner URL for this one-time command. Use a least-privilege runtime role for the deployed app.
-- To migrate an existing SQLite database, stop the app, privately back up the SQLite file and encryption key, set `MAILPILOT_DATABASE_URL` to an empty PostgreSQL target, and run `python -m database.migrate`. The migration copies database records and preserves encrypted OAuth credentials; it does not copy resume files from `data/resumes`. Keep the SQLite source unchanged until the target is verified.
-- The same `CREDENTIAL_ENCRYPTION_KEY` is required to decrypt saved OAuth credentials after migration. Keep it outside Git and the database. Losing it makes the saved tokens unreadable.
-
-See [DEPLOYMENT.md](./DEPLOYMENT.md) for the Render and managed-PostgreSQL setup. The documented free Render service can sleep and has temporary local storage; its background campaign worker can be interrupted. Render's free PostgreSQL offering expires after 30 days, so the guide uses an external managed PostgreSQL provider. Confirm provider limits and company policy before deploying.
-
-## Security and privacy
-
-- `.env`, `.venv`, local database files, and `data/` should not be committed. `.gitignore` helps with this but does not untrack files that were already committed; review staged files before pushing.
-- OAuth tokens are encrypted in SQLite/PostgreSQL using the Fernet key. Contact and recruiter fields are not separately column-encrypted; use provider encryption at rest, limit database access, and secure backups.
-- Google OAuth binds a browser session to the verified account. Workspace records are scoped to that account; reconnect the same account to access them.
-- Disconnecting Gmail clears saved local credentials and attempts Google token revocation, but preserves workspace records. **Settings & security** can delete workspace data; that action does not disconnect Gmail.
-- Never share database URLs, OAuth credentials, encryption keys, resume files, or database contents in public logs, issues, or chat.
+No contact is authorized by the application. The user is responsible for sending only to authorized recipients and complying with Gmail, privacy, and anti-spam requirements.
 
 ## Tests
 
-Tests use temporary SQLite databases and mocked senders; they do not send real email.
-
-Windows:
+Run the local test suite:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m pytest -q
 ```
 
-macOS or Linux (with the virtual environment activated):
+Tests use temporary SQLite databases and mocked Gmail senders. They do not send real email.
 
-```shell
-python -m pytest
+## Deploy online with Render and PostgreSQL
+
+The repository includes `render.yaml` and a deployment guide in `DEPLOYMENT.md`. This setup provides a public HTTPS URL, but free hosting has limitations: services may sleep, the local disk is temporary, and campaign workers may stop during restarts or inactivity.
+
+### Deployment steps
+
+1. Push the latest code to GitHub.
+2. Create a managed PostgreSQL database with SSL support.
+3. In Render, select **New > Blueprint** and connect this GitHub repository.
+4. Render will create the `mailpilot` web service from `render.yaml`.
+5. Set the private environment variables described below.
+6. Copy the Render HTTPS service URL.
+7. Set the exact URL as `GOOGLE_REDIRECT_URI`.
+8. Add the same HTTPS URL to Google Cloud as an authorized redirect URI.
+9. Redeploy if the OAuth redirect setting changed.
+10. Open the deployed app and complete Google sign-in.
+
+### Required Render environment variables
+
+| Variable | Description |
+|---|---|
+| `MAILPILOT_DATABASE_URL` | Runtime PostgreSQL connection URL |
+| `GOOGLE_CLIENT_ID` | Google OAuth web-client ID |
+| `GOOGLE_CLIENT_SECRET` | Google OAuth web-client secret |
+| `GOOGLE_REDIRECT_URI` | Exact HTTPS Render URL |
+| `CREDENTIAL_ENCRYPTION_KEY` | Existing or newly generated Fernet key |
+
+Generate a Fernet key locally:
+
+```powershell
+.\.venv\Scripts\python.exe -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
-#   A u t o m a t i o n _ F o r _ J o b _ A p p l i c a t i o n  
- 
+
+Do not commit or share the key.
+
+### PostgreSQL provisioning
+
+For a new, empty PostgreSQL database:
+
+```powershell
+$env:MAILPILOT_DATABASE_URL = "<PostgreSQL owner or schema-owner URL>"
+.\.venv\Scripts\python.exe -m database.migrate --provision
+Remove-Item Env:MAILPILOT_DATABASE_URL
+```
+
+Then configure Render's runtime app with a least-privilege PostgreSQL URL. Do not expose a schema-owner password as the normal runtime database credential.
+
+### Google Cloud redirect URI
+
+After Render assigns the service URL, add it exactly to the OAuth Web application:
+
+```text
+https://your-service-name.onrender.com
+```
+
+The OAuth consent screen must also permit the accounts that will use the app. Testing-mode applications require each account to be added as a test user.
+
+## Migrating local SQLite data
+
+Stop the local app before migration. Back up:
+
+- `data/mailpilot.sqlite3`
+- `data/resumes/`
+- The exact `CREDENTIAL_ENCRYPTION_KEY`
+
+Then run:
+
+```powershell
+$env:MAILPILOT_DATABASE_URL = "<empty PostgreSQL target URL>"
+.\.venv\Scripts\python.exe -m database.migrate
+Remove-Item Env:MAILPILOT_DATABASE_URL
+```
+
+Database records and encrypted OAuth credentials are migrated. Resume files are not copied by the migration command and must be backed up separately or re-uploaded.
+
+## Security
+
+- Never commit `.env`, OAuth credentials, database URLs, encryption keys, databases, backups, resumes, or uploaded user data.
+- The repository `.gitignore` excludes local secrets and data, but reviewing `git status` before pushing is still required.
+- Keep an external, private backup of PostgreSQL data and the Fernet key.
+- Losing `CREDENTIAL_ENCRYPTION_KEY` makes saved OAuth credentials unreadable.
+- OAuth credentials are encrypted, but contact and application fields require provider-at-rest encryption and restricted database access.
+- Gmail quota limits and Google app verification can restrict production sending.
+- Background sending is not durable on free hosting. A restart or service sleep can mark interrupted sends uncertain for reconciliation.
+
+## Security incident response
+
+If an OAuth secret, database password, encryption key, or database URL has been exposed:
+
+1. Rotate the Google OAuth client secret.
+2. Change the PostgreSQL password.
+3. Generate a replacement Fernet key.
+4. Update private environment settings.
+5. Reconnect Gmail and test access.
+6. Review Git history and remove accidentally committed secrets if necessary.
+
+## Troubleshooting
+
+### The app uses PostgreSQL instead of SQLite
+
+Check `.env` and ensure `MAILPILOT_DATABASE_URL` is empty for local SQLite use.
+
+### PostgreSQL password authentication fails
+
+Confirm the username/password, URL encoding, database name, and PostgreSQL service. Use the new password only through private environment configuration.
+
+### Google sign-in fails
+
+Confirm:
+
+- Gmail API is enabled.
+- Consent screen is configured.
+- The account is a test user if the app is in Testing mode.
+- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` match the OAuth client.
+- `GOOGLE_REDIRECT_URI` exactly matches the authorized redirect URI.
+
+### Streamlit starts on a different port
+
+An earlier process may still occupy port 8501. Stop old `streamlit run app.py` processes or specify another port:
+
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run app.py --server.port 8502
+```
+
+## License
+
+Add a license before public distribution if repository usage and redistribution restrictions are required.
